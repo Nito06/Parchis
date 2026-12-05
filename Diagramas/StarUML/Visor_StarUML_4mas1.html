@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>StarUML - Parchis_4mas1.mdj [Modelo de las 4+1 Vistas]</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", Arial, sans-serif; }
+  body { background: #1e293b; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+  .toolbar {
+    background: #0f172a; color: #e2e8f0; padding: 8px 16px; display: flex; align-items: center;
+    justify-content: space-between; border-bottom: 1px solid #334155; font-size: 13px;
+  }
+  .tabs { display: flex; gap: 6px; }
+  .tab {
+    background: #1e293b; color: #cbd5e1; border: 1px solid #334155; padding: 6px 14px;
+    border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 12px;
+  }
+  .tab:hover { background: #334155; color: #fff; }
+  .tab.active { background: #2563eb; color: #fff; border-color: #3b82f6; }
+  .viewer {
+    flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto;
+    background: #111827;
+  }
+  .viewer img {
+    max-width: 100%; max-height: 100%; border: 1px solid #475569; box-shadow: 0 12px 35px rgba(0,0,0,0.5);
+    background: #fff;
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <div><strong>StarUML Simulator — Modelo de las 4+1 Vistas (Parchís Distribuido + UsuariosData)</strong></div>
+    <div class="tabs">
+      <button class="tab active" onclick="showView(0, this)">1. Casos de Uso (+1)</button>
+      <button class="tab" onclick="showView(1, this)">2. Vista Lógica (Análisis/Diseño)</button>
+      <button class="tab" onclick="showView(2, this)">3. Componentes</button>
+      <button class="tab" onclick="showView(3, this)">4. Despliegue</button>
+    </div>
+  </div>
+  <div class="viewer">
+    <img id="diagramImg" src="1_CasosDeUso_StarUML.png" alt="Diagrama StarUML 4+1">
+  </div>
+<script>
+  const views = [
+    "1_CasosDeUso_StarUML.png",
+    "2_VistaLogica_AnalisisDiseno_StarUML.png",
+    "3_Componentes_StarUML.png",
+    "4_Despliegue_StarUML.png"
+  ];
+  function showView(idx, btn) {
+    document.getElementById("diagramImg").src = views[idx];
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+  }
+</script>
+</body>
+</html>

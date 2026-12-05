@@ -97,6 +97,7 @@ public class TableroPanel extends JPanel {
 
     private final List<Ficha> todasLasFichas = new ArrayList<>();
     private final boolean[] jugadorActivo = new boolean[4];
+    private final int[] capturasPorJugador = new int[4];
     private int turnoActual = 0;
     private int valorDado = 0;
     private boolean esperandoMovimiento = false;
@@ -289,7 +290,10 @@ public class TableroPanel extends JPanel {
 
     public void configurarPartida(int numJugadores, String colorHumano) {
         this.partidaFinalizada = false;
-        for (int i = 0; i < 4; i++) jugadorActivo[i] = false;
+        for (int i = 0; i < 4; i++) {
+            jugadorActivo[i] = false;
+            capturasPorJugador[i] = 0;
+        }
 
         int indiceHumano = 0;
         if (colorHumano.equalsIgnoreCase("Rojo")) indiceHumano = 0;
@@ -316,6 +320,7 @@ public class TableroPanel extends JPanel {
         this.partidaFinalizada = false;
         for (int i = 0; i < 4; i++) {
             jugadorActivo[i] = activos != null && i < activos.length && activos[i];
+            capturasPorJugador[i] = 0;
         }
         inicializarFichas();
         repaint();
@@ -370,6 +375,35 @@ public class TableroPanel extends JPanel {
             if (f.jugador == jugador && f.coronada) count++;
         }
         return count;
+    }
+
+    public int getCapturas(int jugador) {
+        if (jugador < 0 || jugador >= capturasPorJugador.length) return 0;
+        return capturasPorJugador[jugador];
+    }
+
+    /**
+     * Calcula los puntos obtenidos en la partida actual por un jugador:
+     * +1 por cada casilla avanzada, +20 por ficha coronada, +15 por captura y +100 por victoria.
+     */
+    public int calcularPuntosJugador(int jugador, boolean gano) {
+        if (jugador < 0 || jugador >= 4) return 0;
+        int puntos = 0;
+        for (Ficha f : todasLasFichas) {
+            if (f.jugador == jugador) {
+                if (!f.enBase) {
+                    puntos += Math.max(0, f.pasosRecorridos + 1);
+                }
+                if (f.coronada) {
+                    puntos += 20;
+                }
+            }
+        }
+        puntos += capturasPorJugador[jugador] * 15;
+        if (gano) {
+            puntos += 100;
+        }
+        return puntos;
     }
 
     public List<Ficha> getFichasMovibles(int jugador, int dado) {
@@ -630,6 +664,7 @@ public class TableroPanel extends JPanel {
                     Point2D.Double nido = nidosBases[rival.jugador][rival.id];
                     rival.animX = nido.x;
                     rival.animY = nido.y;
+                    capturasPorJugador[fichaMovida.jugador]++;
 
                     if (listener != null) {
                         listener.onFichaComida(NOMBRES_JUGADORES[fichaMovida.jugador], NOMBRES_JUGADORES[rival.jugador]);

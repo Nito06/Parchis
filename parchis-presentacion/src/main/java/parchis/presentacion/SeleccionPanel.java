@@ -234,8 +234,9 @@ private void aceptarSeleccion() {
     // Conexión mediante ControlSala (patrón Fachada + Fábrica)
     final int finalNum = numeroJugadores;
     final String finalColor = color;
+    String nombreSesion = SesionUsuario.getNombreUsuario();
     ControlSala controlSala = new ControlSala();
-    controlSala.crearSala("Jugador 1", finalColor, finalNum, new ControlSala.VistaSalaCallback() {
+    controlSala.crearSala(nombreSesion, finalColor, finalNum, new ControlSala.VistaSalaCallback() {
         @Override
         public void onOperacionExitosa(SalaDTO sala, JugadorDTO jugadorActual) {
             if (listener != null) {

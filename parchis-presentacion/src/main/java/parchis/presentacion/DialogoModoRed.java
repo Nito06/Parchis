@@ -1,9 +1,12 @@
 package parchis.presentacion;
 
+import com.parchis.datos.UsuariosDataDAO;
 import com.parchis.dtos.EventoDTO;
+import com.parchis.dtos.InicioPartidaRedDTO;
 import com.parchis.dtos.JugadorDTO;
 import com.parchis.dtos.SalaDTO;
 import com.parchis.dtos.TipoEvento;
+import com.parchis.dtos.UsuarioDTO;
 import com.parchis.eventos.EventBroker;
 import com.parchis.eventos.EventClient;
 import com.parchis.eventos.RedUtil;
@@ -49,11 +52,14 @@ import javax.swing.SwingUtilities;
 public class DialogoModoRed extends JDialog {
 
     public interface ModoRedCallback {
-        void onPartidaIniciada(String miColor, String miNombre, EventClient client, boolean esHost, String codigoSala, List<String> coloresActivos);
+        void onPartidaIniciada(String miColor, String miNombre, EventClient client, boolean esHost,
+                               String codigoSala, List<String> coloresActivos,
+                               String partidaId, List<JugadorDTO> jugadoresSala);
     }
 
     private final ModoRedCallback callback;
     private final ControlSala controlSala;
+    private final String instanceId = UUID.randomUUID().toString();
 
     // CardLayout principal para alternar entre Selección y Lobby
     private final CardLayout cardLayout = new CardLayout();
@@ -151,8 +157,8 @@ public class DialogoModoRed extends JDialog {
         // Pestañas
         JTabbedPane tabbedPane = new JTabbedPane();
         tabbedPane.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        tabbedPane.addTab("🏠 Crear Sala (Host / Servidor)", crearPestanaHost());
-        tabbedPane.addTab("🔗 Unirse a Sala (Cliente)", crearPestanaCliente());
+        tabbedPane.addTab("Crear Sala (Host / Servidor)", IconosElementos.cargar("Icono_Casa.png", 16), crearPestanaHost());
+        tabbedPane.addTab("Unirse a Sala (Cliente)", IconosElementos.cargar("Icono_Enlace.png", 16), crearPestanaCliente());
         panel.add(tabbedPane, BorderLayout.CENTER);
 
         // Pie de página
@@ -174,16 +180,18 @@ public class DialogoModoRed extends JDialog {
         JPanel pnlIPs = new JPanel(new BorderLayout(5, 5));
         pnlIPs.setBorder(BorderFactory.createTitledBorder(
                 BorderFactory.createLineBorder(new Color(59, 130, 246), 2, true),
-                " 🌐 Direcciones IP de tu PC "
+                " Direcciones IP de tu PC "
         ));
         pnlIPs.setBackground(new Color(239, 246, 255));
 
         StringBuilder sb = new StringBuilder("<html><body style='padding:5px; font-family:sans-serif;'>");
+        sb.append(IconosElementos.imgHtml("Icono_Red.png", 14));
         List<RedUtil.InfoIP> listaIPs = RedUtil.obtenerDireccionesIP();
         for (RedUtil.InfoIP info : listaIPs) {
-            String badge = info.getTipo().contains("Tailscale") ? "🛡️ <b>[Tailscale VPN]</b>" :
-                           info.getTipo().contains("ZeroTier") ? "🛡️ <b>[ZeroTier VPN]</b>" :
-                           info.getTipo().contains("Wi-Fi") ? "📶 <b>[Wi-Fi / LAN]</b>" : "💻 <b>[Local]</b>";
+            String badge = info.getTipo().contains("Tailscale") ? IconosElementos.imgHtml("Icono_Escudo.png", 14) + "<b>[Tailscale VPN]</b>" :
+                           info.getTipo().contains("ZeroTier") ? IconosElementos.imgHtml("Icono_Escudo.png", 14) + "<b>[ZeroTier VPN]</b>" :
+                           info.getTipo().contains("Wi-Fi") ? IconosElementos.imgHtml("Icono_Wifi.png", 14) + "<b>[Wi-Fi / LAN]</b>" :
+                           IconosElementos.imgHtml("Icono_PC.png", 14) + "<b>[Local]</b>";
             sb.append(badge).append(" ").append(info.getIp()).append("&nbsp;&nbsp;");
         }
         sb.append("<br><span style='color:#64748b; font-size:11px;'>Comparte tu IP con tus amigos según la red en la que estén conectados.</span></body></html>");
@@ -191,7 +199,7 @@ public class DialogoModoRed extends JDialog {
         JLabel lblListaIPs = new JLabel(sb.toString());
         pnlIPs.add(lblListaIPs, BorderLayout.CENTER);
 
-        JButton btnCopiarIP = new JButton("📋 Copiar IP");
+        JButton btnCopiarIP = new JButton("Copiar IP", IconosElementos.cargar("Icono_Copiar.png", 16));
         btnCopiarIP.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         btnCopiarIP.addActionListener(e -> {
             String ipRec = RedUtil.getIPRecomendada();
@@ -212,13 +220,16 @@ public class DialogoModoRed extends JDialog {
 
         // Nombre
         gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 0.3;
-        JLabel lblNombre = new JLabel("Tu Nombre:");
+        JLabel lblNombre = new JLabel("Tu Usuario (Nickname):");
         lblNombre.setFont(new Font("Segoe UI", Font.BOLD, 13));
         pnlForm.add(lblNombre, gbc);
 
         gbc.gridx = 1; gbc.weightx = 0.7;
-        txtNombreHost = new JTextField("Host-Parchis");
-        txtNombreHost.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        txtNombreHost = new JTextField(SesionUsuario.getNombreUsuario());
+        txtNombreHost.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        txtNombreHost.setEditable(false);
+        txtNombreHost.setBackground(new Color(241, 245, 249));
+        txtNombreHost.setToolTipText("Nickname de tu sesión iniciada en UsuariosData");
         pnlForm.add(txtNombreHost, gbc);
 
         // Color
@@ -288,7 +299,7 @@ public class DialogoModoRed extends JDialog {
         lblEstadoHost.setForeground(new Color(71, 85, 105));
         pnlAccionesHost.add(lblEstadoHost, BorderLayout.NORTH);
 
-        btnCrearHost = new JButton("🚀 Crear Sala de Espera");
+        btnCrearHost = new JButton("Crear Sala de Espera", IconosElementos.cargar("Icono_Cohete.png", 18));
         btnCrearHost.setFont(new Font("Segoe UI", Font.BOLD, 15));
         btnCrearHost.setBackground(new Color(37, 99, 235));
         btnCrearHost.setForeground(Color.WHITE);
@@ -310,17 +321,18 @@ public class DialogoModoRed extends JDialog {
         JPanel pnlInfo = new JPanel(new BorderLayout(5, 5));
         pnlInfo.setBorder(BorderFactory.createTitledBorder(
                 BorderFactory.createLineBorder(new Color(16, 185, 129), 2, true),
-                " 🔗 Conectarse a una Sala Creada "
+                " Conectarse a una Sala Creada "
         ));
         pnlInfo.setBackground(new Color(236, 253, 245));
 
         JLabel lblInfoCli = new JLabel("<html><body style='padding:6px; font-family:sans-serif;'>"
+                + IconosElementos.imgHtml("Icono_Enlace.png", 14)
                 + "Ingresa la <b>IP del Host</b> (su IP Wi-Fi si están en la misma red, o su IP Tailscale/ZeroTier si juegan a distancia).<br>"
                 + "<span style='color:#059669; font-size:11px;'>Para probar dos instancias en esta misma computadora, usa <b>127.0.0.1</b>.</span>"
                 + "</body></html>");
         pnlInfo.add(lblInfoCli, BorderLayout.CENTER);
 
-        JButton btnUsarLocal = new JButton("💻 Misma PC (127.0.0.1)");
+        JButton btnUsarLocal = new JButton("Misma PC (127.0.0.1)", IconosElementos.cargar("Icono_PC.png", 16));
         btnUsarLocal.setFont(new Font("Segoe UI", Font.PLAIN, 12));
         btnUsarLocal.addActionListener(e -> txtIPCliente.setText("127.0.0.1"));
         JPanel pnlBtnLocal = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -355,13 +367,16 @@ public class DialogoModoRed extends JDialog {
         pnlForm.add(txtPuertoCliente, gbc);
 
         gbc.gridx = 0; gbc.gridy = 2; gbc.weightx = 0.3;
-        JLabel lblNombre = new JLabel("Tu Nombre:");
+        JLabel lblNombre = new JLabel("Tu Usuario (Nickname):");
         lblNombre.setFont(new Font("Segoe UI", Font.BOLD, 13));
         pnlForm.add(lblNombre, gbc);
 
         gbc.gridx = 1; gbc.weightx = 0.7;
-        txtNombreCliente = new JTextField("Rival-Parchis");
-        txtNombreCliente.setFont(new Font("Segoe UI", Font.PLAIN, 13));
+        txtNombreCliente = new JTextField(SesionUsuario.getNombreUsuario());
+        txtNombreCliente.setFont(new Font("Segoe UI", Font.BOLD, 13));
+        txtNombreCliente.setEditable(false);
+        txtNombreCliente.setBackground(new Color(241, 245, 249));
+        txtNombreCliente.setToolTipText("Nickname de tu sesión iniciada en UsuariosData");
         pnlForm.add(txtNombreCliente, gbc);
 
         gbc.gridx = 0; gbc.gridy = 3; gbc.weightx = 0.3;
@@ -399,7 +414,7 @@ public class DialogoModoRed extends JDialog {
         lblEstadoCli.setForeground(new Color(71, 85, 105));
         pnlAccionesCli.add(lblEstadoCli, BorderLayout.NORTH);
 
-        btnConectarCli = new JButton("🎮 Unirse a la Sala");
+        btnConectarCli = new JButton("Unirse a la Sala", IconosElementos.cargar("Icono_Juego.png", 18));
         btnConectarCli.setFont(new Font("Segoe UI", Font.BOLD, 15));
         btnConectarCli.setBackground(new Color(16, 185, 129));
         btnConectarCli.setForeground(Color.WHITE);
@@ -423,7 +438,7 @@ public class DialogoModoRed extends JDialog {
 
         // Cabecera del Lobby
         JPanel pnlHeader = new JPanel(new BorderLayout(5, 5));
-        lblLobbyTitulo = new JLabel("🟢 Sala de Espera: SALA-01", SwingConstants.CENTER);
+        lblLobbyTitulo = new JLabel("Sala de Espera: SALA-01", IconosElementos.cargar("Icono_SalaActiva.png", 20), SwingConstants.CENTER);
         lblLobbyTitulo.setFont(new Font("Segoe UI", Font.BOLD, 22));
         lblLobbyTitulo.setForeground(new Color(15, 23, 42));
         pnlHeader.add(lblLobbyTitulo, BorderLayout.NORTH);
@@ -444,7 +459,7 @@ public class DialogoModoRed extends JDialog {
             ));
             slotCardsHost[i].setBackground(Color.WHITE);
 
-            slotLabelsHost[i] = new JLabel("⏳ Esperando jugador " + (i + 1) + "...", SwingConstants.CENTER);
+            slotLabelsHost[i] = new JLabel("Esperando jugador " + (i + 1) + "...", IconosElementos.cargar("Icono_Esperando.png", 18), SwingConstants.CENTER);
             slotLabelsHost[i].setFont(new Font("Segoe UI", Font.BOLD, 14));
             slotLabelsHost[i].setForeground(new Color(148, 163, 184));
             slotCardsHost[i].add(slotLabelsHost[i], BorderLayout.CENTER);
@@ -456,7 +471,7 @@ public class DialogoModoRed extends JDialog {
         // Botonera inferior
         JPanel pnlAcciones = new JPanel(new BorderLayout(10, 10));
 
-        btnEmpezarPartidaHost = new JButton("▶️ Esperando Jugadores (1/4)...");
+        btnEmpezarPartidaHost = new JButton("Esperando Jugadores (1/4)...", IconosElementos.cargar("Icono_Play.png", 18));
         btnEmpezarPartidaHost.setFont(new Font("Segoe UI", Font.BOLD, 16));
         btnEmpezarPartidaHost.setBackground(new Color(148, 163, 184));
         btnEmpezarPartidaHost.setForeground(Color.WHITE);
@@ -491,7 +506,7 @@ public class DialogoModoRed extends JDialog {
         panel.setBorder(BorderFactory.createEmptyBorder(20, 25, 20, 25));
 
         JPanel pnlHeader = new JPanel(new BorderLayout(5, 5));
-        lblClienteLobbyTitulo = new JLabel("🟢 Conectado a la Sala de Espera", SwingConstants.CENTER);
+        lblClienteLobbyTitulo = new JLabel("Conectado a la Sala de Espera", IconosElementos.cargar("Icono_SalaActiva.png", 20), SwingConstants.CENTER);
         lblClienteLobbyTitulo.setFont(new Font("Segoe UI", Font.BOLD, 22));
         lblClienteLobbyTitulo.setForeground(new Color(15, 23, 42));
         pnlHeader.add(lblClienteLobbyTitulo, BorderLayout.NORTH);
@@ -511,7 +526,7 @@ public class DialogoModoRed extends JDialog {
             ));
             slotCardsCli[i].setBackground(Color.WHITE);
 
-            slotLabelsCli[i] = new JLabel("⏳ Esperando jugador " + (i + 1) + "...", SwingConstants.CENTER);
+            slotLabelsCli[i] = new JLabel("Esperando jugador " + (i + 1) + "...", IconosElementos.cargar("Icono_Esperando.png", 18), SwingConstants.CENTER);
             slotLabelsCli[i].setFont(new Font("Segoe UI", Font.BOLD, 14));
             slotLabelsCli[i].setForeground(new Color(148, 163, 184));
             slotCardsCli[i].add(slotLabelsCli[i], BorderLayout.CENTER);
@@ -567,7 +582,8 @@ public class DialogoModoRed extends JDialog {
         // 2. Conectar Cliente del Host
         clientHost = new EventClient("localhost", finalPuerto);
         if (!clientHost.conectar()) {
-            lblEstadoHost.setText("❌ Error al conectar al broker local.");
+            lblEstadoHost.setIcon(IconosElementos.cargar("Icono_Error.png", 16));
+            lblEstadoHost.setText("Error al conectar al broker local.");
             btnCrearHost.setEnabled(true);
             return;
         }
@@ -578,10 +594,13 @@ public class DialogoModoRed extends JDialog {
             public void onOperacionExitosa(SalaDTO sala, JugadorDTO jugadorActual) {
                 codigoSalaHost = sala.getCodigo();
                 jugadoresConectados.clear();
-                jugadoresConectados.add(new JugadorDTO(UUID.randomUUID().toString(), finalNombre, finalColor, true));
+                JugadorDTO hostJugador = new JugadorDTO(UUID.randomUUID().toString(), finalNombre, finalColor, true);
+                hostJugador.setIdUsuario(SesionUsuario.getIdUsuario());
+                jugadoresConectados.add(hostJugador);
 
                 // Configurar vistas del Lobby
-                lblLobbyTitulo.setText("🟢 Sala de Espera: " + codigoSalaHost);
+                lblLobbyTitulo.setIcon(IconosElementos.cargar("Icono_SalaActiva.png", 20));
+                lblLobbyTitulo.setText("Sala de Espera: " + codigoSalaHost);
                 actualizarLobbyHostUI();
 
                 // Cambiar a la vista del Lobby
@@ -602,10 +621,31 @@ public class DialogoModoRed extends JDialog {
     private void configurarSuscripcionLobbyHost(String finalNombreHost) {
         clientHost.suscribir(evento -> {
             if (partidaIniciada || evento == null) return;
+            if (evento.getEmisorId() != null && instanceId.equals(evento.getEmisorId())) return;
 
-            if (evento.getTipo() == TipoEvento.JUGADOR_UNIDO && !finalNombreHost.equals(evento.getEmisor())) {
+            if (evento.getTipo() == TipoEvento.USUARIOS_SINCRONIZADOS) {
+                sincronizarUsuariosDesdePayload(evento.getPayload());
+                return;
+            }
+
+            boolean esOtroEmisor = (evento.getEmisorId() != null)
+                    || (evento.getEmisor() != null && !finalNombreHost.equals(evento.getEmisor()));
+
+            if (evento.getTipo() == TipoEvento.JUGADOR_UNIDO && esOtroEmisor) {
                 String nombreRival = evento.getEmisor();
-                String colorRival = evento.getPayload() != null ? evento.getPayload().toString() : "Verde";
+                String colorRival = "Verde";
+                int idUsuarioRival = 0;
+                if (evento.getPayload() instanceof JugadorDTO jDto) {
+                    if (jDto.getNombre() != null && !jDto.getNombre().isBlank()) {
+                        nombreRival = jDto.getNombre();
+                    }
+                    if (jDto.getColor() != null && !jDto.getColor().isBlank()) {
+                        colorRival = jDto.getColor();
+                    }
+                    idUsuarioRival = jDto.getIdUsuario();
+                } else if (evento.getPayload() != null) {
+                    colorRival = evento.getPayload().toString();
+                }
 
                 synchronized (jugadoresConectados) {
                     // 1. Validar si la sala ya está llena (Flujo Alterno A1)
@@ -616,6 +656,7 @@ public class DialogoModoRed extends JDialog {
                                 codigoSalaHost,
                                 "La sala " + codigoSalaHost + " ya está llena (máximo " + capacidadEsperada + " jugadores)."
                         );
+                        evError.setEmisorId(instanceId);
                         clientHost.publicarEvento(evError);
                         return;
                     }
@@ -629,6 +670,7 @@ public class DialogoModoRed extends JDialog {
                                     codigoSalaHost,
                                     "El color " + colorRival + " ya está ocupado por " + j.getNombre() + ". Elige otro color."
                             );
+                            evError.setEmisorId(instanceId);
                             clientHost.publicarEvento(evError);
                             return;
                         }
@@ -636,6 +678,7 @@ public class DialogoModoRed extends JDialog {
 
                     // 3. Registrar al nuevo jugador en el Lobby
                     JugadorDTO nuevoJugador = new JugadorDTO(UUID.randomUUID().toString(), nombreRival, colorRival, false);
+                    nuevoJugador.setIdUsuario(idUsuarioRival);
                     jugadoresConectados.add(nuevoJugador);
 
                     // 4. Notificar a todos los clientes la lista actualizada del lobby
@@ -645,7 +688,18 @@ public class DialogoModoRed extends JDialog {
                             codigoSalaHost,
                             new ArrayList<>(jugadoresConectados)
                     );
+                    evLobby.setEmisorId(instanceId);
                     clientHost.publicarEvento(evLobby);
+
+                    // 5. Difundir los usuarios locales registrados para sincronizar el scoreboard en red
+                    EventoDTO evSync = new EventoDTO(
+                            TipoEvento.USUARIOS_SINCRONIZADOS,
+                            finalNombreHost,
+                            codigoSalaHost,
+                            new ArrayList<>(UsuariosDataDAO.getInstancia().obtenerTodosOrdenadosPorPuntos())
+                    );
+                    evSync.setEmisorId(instanceId);
+                    clientHost.publicarEvento(evSync);
                 }
 
                 SwingUtilities.invokeLater(this::actualizarLobbyHostUI);
@@ -663,13 +717,14 @@ public class DialogoModoRed extends JDialog {
                 slotCardsHost[i].setVisible(true);
                 if (i < conectados) {
                     JugadorDTO j = jugadoresConectados.get(i);
-                    String icono = j.isAnfitrion() ? "👑 " : "🎮 ";
-                    slotLabelsHost[i].setText(icono + j.getNombre() + " (" + j.getColor() + ") - LISTO");
+                    slotLabelsHost[i].setIcon(IconosElementos.cargar(j.isAnfitrion() ? "Icono_Corona.png" : "Icono_Juego.png", 18));
+                    slotLabelsHost[i].setText(j.getNombre() + " (" + j.getColor() + ") - LISTO");
                     slotLabelsHost[i].setForeground(getColorAwt(j.getColor()));
                     slotCardsHost[i].setBackground(new Color(240, 253, 244));
                     slotCardsHost[i].setBorder(BorderFactory.createLineBorder(getColorAwt(j.getColor()), 2, true));
                 } else {
-                    slotLabelsHost[i].setText("⏳ Esperando jugador " + (i + 1) + "...");
+                    slotLabelsHost[i].setIcon(IconosElementos.cargar("Icono_Esperando.png", 18));
+                    slotLabelsHost[i].setText("Esperando jugador " + (i + 1) + "...");
                     slotLabelsHost[i].setForeground(new Color(148, 163, 184));
                     slotCardsHost[i].setBackground(Color.WHITE);
                     slotCardsHost[i].setBorder(BorderFactory.createLineBorder(new Color(203, 213, 225), 2, true));
@@ -684,14 +739,14 @@ public class DialogoModoRed extends JDialog {
             btnEmpezarPartidaHost.setEnabled(true);
             btnEmpezarPartidaHost.setBackground(new Color(22, 163, 74));
             if (conectados == capacidadEsperada) {
-                btnEmpezarPartidaHost.setText("▶️ ¡Todos Listos! Empezar Partida (" + conectados + "/" + capacidadEsperada + ")");
+                btnEmpezarPartidaHost.setText("¡Todos Listos! Empezar Partida (" + conectados + "/" + capacidadEsperada + ")");
             } else {
-                btnEmpezarPartidaHost.setText("▶️ Empezar con los presentes (" + conectados + "/" + capacidadEsperada + ")");
+                btnEmpezarPartidaHost.setText("Empezar con los presentes (" + conectados + "/" + capacidadEsperada + ")");
             }
         } else {
             btnEmpezarPartidaHost.setEnabled(false);
             btnEmpezarPartidaHost.setBackground(new Color(148, 163, 184));
-            btnEmpezarPartidaHost.setText("▶️ Esperando Jugadores (" + conectados + "/" + capacidadEsperada + ")...");
+            btnEmpezarPartidaHost.setText("Esperando Jugadores (" + conectados + "/" + capacidadEsperada + ")...");
         }
     }
 
@@ -709,19 +764,30 @@ public class DialogoModoRed extends JDialog {
             coloresActivos.add(j.getColor());
         }
 
+        String partidaId = "PARTIDA-" + UUID.randomUUID();
+        List<JugadorDTO> copiaJugadores = new ArrayList<>(jugadoresConectados);
+        InicioPartidaRedDTO inicioDto = new InicioPartidaRedDTO(
+                partidaId,
+                coloresActivos,
+                copiaJugadores,
+                UsuariosDataDAO.getInstancia().obtenerTodosOrdenadosPorPuntos()
+        );
+
         // 1. Difundir evento de inicio a todos los clientes conectados
         EventoDTO evInicio = new EventoDTO(
                 TipoEvento.PARTIDA_INICIADA,
                 txtNombreHost.getText().trim(),
                 codigoSalaHost,
-                new ArrayList<>(coloresActivos)
+                inicioDto
         );
+        evInicio.setEmisorId(instanceId);
         clientHost.publicarEvento(evInicio);
 
         // 2. Iniciar juego en la pantalla del host
         JugadorDTO hostDto = jugadoresConectados.get(0);
         if (callback != null) {
-            callback.onPartidaIniciada(hostDto.getColor(), hostDto.getNombre(), clientHost, true, codigoSalaHost, coloresActivos);
+            callback.onPartidaIniciada(hostDto.getColor(), hostDto.getNombre(), clientHost, true,
+                    codigoSalaHost, coloresActivos, partidaId, copiaJugadores);
         }
         dispose();
     }
@@ -760,7 +826,8 @@ public class DialogoModoRed extends JDialog {
             clientCliente = new EventClient(finalIP, finalPuerto);
             if (!clientCliente.conectar()) {
                 SwingUtilities.invokeLater(() -> {
-                    lblEstadoCli.setText("❌ No se pudo conectar a " + finalIP + ":" + finalPuerto + ". Verifica que el Host haya abierto la sala.");
+                    lblEstadoCli.setIcon(IconosElementos.cargar("Icono_Error.png", 16));
+                    lblEstadoCli.setText("No se pudo conectar a " + finalIP + ":" + finalPuerto + ". Verifica que el Host haya abierto la sala.");
                     btnConectarCli.setEnabled(true);
                 });
                 return;
@@ -768,21 +835,35 @@ public class DialogoModoRed extends JDialog {
 
             SwingUtilities.invokeLater(() -> {
                 // Cambiar al Lobby del Cliente
-                lblClienteLobbyTitulo.setText("🟢 Conectado a la Sala de Espera");
+                lblClienteLobbyTitulo.setIcon(IconosElementos.cargar("Icono_SalaActiva.png", 20));
+                lblClienteLobbyTitulo.setText("Conectado a la Sala de Espera");
                 lblClienteLobbyEstado.setText("Esperando a que el Host inicie la partida...");
                 cardLayout.show(pnlContenedorPrincipal, "LOBBY_CLIENTE");
 
                 // Suscribirse a eventos de la sala
                 configurarSuscripcionCliente();
 
-                // Enviar evento de unión al Host
+                // Enviar evento de unión al Host con datos de usuario
+                JugadorDTO jugadorCli = new JugadorDTO(UUID.randomUUID().toString(), miNombreCliente, miColorCliente, false);
+                jugadorCli.setIdUsuario(SesionUsuario.getIdUsuario());
                 EventoDTO evUnido = new EventoDTO(
                         TipoEvento.JUGADOR_UNIDO,
                         miNombreCliente,
                         "SALA-01",
-                        miColorCliente
+                        jugadorCli
                 );
+                evUnido.setEmisorId(instanceId);
                 clientCliente.publicarEvento(evUnido);
+
+                // Enviar usuarios locales registrados para sincronización en red
+                EventoDTO evSync = new EventoDTO(
+                        TipoEvento.USUARIOS_SINCRONIZADOS,
+                        miNombreCliente,
+                        "SALA-01",
+                        new ArrayList<>(UsuariosDataDAO.getInstancia().obtenerTodosOrdenadosPorPuntos())
+                );
+                evSync.setEmisorId(instanceId);
+                clientCliente.publicarEvento(evSync);
             });
         }).start();
     }
@@ -790,6 +871,12 @@ public class DialogoModoRed extends JDialog {
     private void configurarSuscripcionCliente() {
         clientCliente.suscribir(evento -> {
             if (evento == null) return;
+            if (evento.getEmisorId() != null && instanceId.equals(evento.getEmisorId())) return;
+
+            if (evento.getTipo() == TipoEvento.USUARIOS_SINCRONIZADOS) {
+                sincronizarUsuariosDesdePayload(evento.getPayload());
+                return;
+            }
 
             // Manejo de Errores de Negocio (Sala Llena [A1], Color Ocupado [A3])
             if (evento.getTipo() == TipoEvento.ERROR) {
@@ -814,16 +901,50 @@ public class DialogoModoRed extends JDialog {
 
             // Inicio de la partida por el Host
             if (evento.getTipo() == TipoEvento.PARTIDA_INICIADA) {
-                SwingUtilities.invokeLater(() -> {
-                    @SuppressWarnings("unchecked")
-                    List<String> colores = evento.getPayload() instanceof List<?> l ? (List<String>) l : Arrays.asList("Rojo", miColorCliente);
-                    if (callback != null) {
-                        callback.onPartidaIniciada(miColorCliente, miNombreCliente, clientCliente, false, "SALA-01", colores);
-                    }
-                    dispose();
-                });
+                if (evento.getPayload() instanceof InicioPartidaRedDTO inicioDto) {
+                    UsuariosDataDAO.getInstancia().sincronizarListaUsuarios(inicioDto.getUsuariosRegistrados());
+                    SwingUtilities.invokeLater(() -> {
+                        if (callback != null) {
+                            callback.onPartidaIniciada(
+                                    miColorCliente,
+                                    miNombreCliente,
+                                    clientCliente,
+                                    false,
+                                    evento.getCodigoSala() != null ? evento.getCodigoSala() : "SALA-01",
+                                    inicioDto.getColoresActivos(),
+                                    inicioDto.getPartidaId(),
+                                    inicioDto.getJugadores()
+                            );
+                        }
+                        dispose();
+                    });
+                } else {
+                    SwingUtilities.invokeLater(() -> {
+                        @SuppressWarnings("unchecked")
+                        List<String> colores = evento.getPayload() instanceof List<?> l ? (List<String>) l : Arrays.asList("Rojo", miColorCliente);
+                        if (callback != null) {
+                            callback.onPartidaIniciada(miColorCliente, miNombreCliente, clientCliente, false,
+                                    "SALA-01", colores, "PARTIDA-" + System.currentTimeMillis(), new ArrayList<>());
+                        }
+                        dispose();
+                    });
+                }
             }
         });
+    }
+
+    private void sincronizarUsuariosDesdePayload(Object payload) {
+        if (payload instanceof List<?> lista) {
+            List<UsuarioDTO> usuarios = new ArrayList<>();
+            for (Object obj : lista) {
+                if (obj instanceof UsuarioDTO u) {
+                    usuarios.add(u);
+                }
+            }
+            if (!usuarios.isEmpty()) {
+                UsuariosDataDAO.getInstancia().sincronizarListaUsuarios(usuarios);
+            }
+        }
     }
 
     private void actualizarLobbyClienteUI(List<?> listaJugadores) {
@@ -833,14 +954,15 @@ public class DialogoModoRed extends JDialog {
             if (i < listaJugadores.size()) {
                 Object obj = listaJugadores.get(i);
                 if (obj instanceof JugadorDTO j) {
-                    String icono = j.isAnfitrion() ? "👑 " : "🎮 ";
-                    slotLabelsCli[i].setText(icono + j.getNombre() + " (" + j.getColor() + ") - LISTO");
+                    slotLabelsCli[i].setIcon(IconosElementos.cargar(j.isAnfitrion() ? "Icono_Corona.png" : "Icono_Juego.png", 18));
+                    slotLabelsCli[i].setText(j.getNombre() + " (" + j.getColor() + ") - LISTO");
                     slotLabelsCli[i].setForeground(getColorAwt(j.getColor()));
                     slotCardsCli[i].setBackground(new Color(240, 253, 244));
                     slotCardsCli[i].setBorder(BorderFactory.createLineBorder(getColorAwt(j.getColor()), 2, true));
                 }
             } else {
-                slotLabelsCli[i].setText("⏳ Esperando jugador " + (i + 1) + "...");
+                slotLabelsCli[i].setIcon(IconosElementos.cargar("Icono_Esperando.png", 18));
+                slotLabelsCli[i].setText("Esperando jugador " + (i + 1) + "...");
                 slotLabelsCli[i].setForeground(new Color(148, 163, 184));
                 slotCardsCli[i].setBackground(Color.WHITE);
                 slotCardsCli[i].setBorder(BorderFactory.createLineBorder(new Color(203, 213, 225), 2, true));
