@@ -11,6 +11,7 @@ public class EventoDTO implements Serializable {
 
     private TipoEvento tipo;
     private String emisor;
+    private String emisorId;
     private String codigoSala;
     private Object payload;
     private long timestamp;
@@ -41,6 +42,14 @@ public class EventoDTO implements Serializable {
 
     public void setEmisor(String emisor) {
         this.emisor = emisor;
+    }
+
+    public String getEmisorId() {
+        return emisorId;
+    }
+
+    public void setEmisorId(String emisorId) {
+        this.emisorId = emisorId;
     }
 
     public String getCodigoSala() {

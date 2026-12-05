@@ -229,8 +229,9 @@ private void aceptarSeleccion() {
     // Enviar los datos a la siguiente pantalla
     final int finalNum = numeroJugadores;
     final String finalColor = color;
+    String nombreSesion = SesionUsuario.getNombreUsuario();
     ControlSala controlSala = new ControlSala();
-    controlSala.crearSala("Jugador 1", finalColor, finalNum, new ControlSala.VistaSalaCallback() {
+    controlSala.crearSala(nombreSesion, finalColor, finalNum, new ControlSala.VistaSalaCallback() {
         @Override
         public void onOperacionExitosa(com.parchis.dtos.SalaDTO sala, com.parchis.dtos.JugadorDTO jugadorActual) {
             if (listener != null) {

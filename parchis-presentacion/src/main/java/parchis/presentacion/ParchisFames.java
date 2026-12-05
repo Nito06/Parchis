@@ -4,6 +4,9 @@
  */
 package parchis.presentacion;
 
+import com.parchis.datos.UsuariosDataDAO;
+import com.parchis.dtos.UsuarioDTO;
+
 /**
  *
  * @author Nito
@@ -11,16 +14,38 @@ package parchis.presentacion;
 public class ParchisFames extends javax.swing.JFrame {
 
     private static final java.util.logging.Logger logger = java.util.logging.Logger.getLogger(ParchisFames.class.getName());
+    private UsuarioDTO usuarioActual;
 
     /**
      * Creates new form ParchisFames
      */
     public ParchisFames() {
+        this(SesionUsuario.getUsuarioActual());
+    }
+
+    public ParchisFames(UsuarioDTO usuario) {
+        this.usuarioActual = usuario != null ? usuario : SesionUsuario.getUsuarioActual();
+        if (this.usuarioActual != null) {
+            SesionUsuario.setUsuarioActual(this.usuarioActual);
+        }
         initComponents();
+        actualizarEtiquetaSesion();
         getContentPane().setPreferredSize(new java.awt.Dimension(700, 500));
         pack();
         setResizable(false);
         setLocationRelativeTo(null);
+    }
+
+    private void actualizarEtiquetaSesion() {
+        UsuarioDTO refrescado = SesionUsuario.refrescarDesdeBD();
+        if (refrescado != null) {
+            this.usuarioActual = refrescado;
+            lblUsuarioSesion.setText("Usuario: " + refrescado.getNombre()
+                    + " (ID #" + refrescado.getId() + ") | Victorias: " + refrescado.getNumeroVictorias()
+                    + " | Puntos: " + refrescado.getPuntosAcumulados());
+        } else {
+            lblUsuarioSesion.setText("Sin sesión iniciada");
+        }
     }
 
     /**
@@ -38,7 +63,9 @@ public class ParchisFames extends javax.swing.JFrame {
         LblDados = new javax.swing.JLabel();
         btnIniciar = new javax.swing.JButton();
         btnIniciarRed = new javax.swing.JButton();
+        btnScoreboard = new javax.swing.JButton();
         btnSalir = new javax.swing.JButton();
+        lblUsuarioSesion = new javax.swing.JLabel();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
         setResizable(false);
@@ -50,7 +77,13 @@ public class ParchisFames extends javax.swing.JFrame {
         LblParchisTexto.setFont(new java.awt.Font("Segoe UI", 1, 38)); // NOI18N
         LblParchisTexto.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
         LblParchisTexto.setText("PARCHÍS");
-        getContentPane().add(LblParchisTexto, new org.netbeans.lib.awtextra.AbsoluteConstraints(0, 25, 700, 50));
+        getContentPane().add(LblParchisTexto, new org.netbeans.lib.awtextra.AbsoluteConstraints(0, 28, 700, 48));
+
+        lblUsuarioSesion.setFont(new java.awt.Font("Segoe UI", 1, 13)); // NOI18N
+        lblUsuarioSesion.setForeground(new java.awt.Color(30, 64, 175));
+        lblUsuarioSesion.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        lblUsuarioSesion.setText("Usuario: -");
+        getContentPane().add(lblUsuarioSesion, new org.netbeans.lib.awtextra.AbsoluteConstraints(0, 6, 700, 22));
         getContentPane().add(jLabel1, new org.netbeans.lib.awtextra.AbsoluteConstraints(280, 210, -1, -1));
 
         LblDados.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
@@ -69,10 +102,17 @@ public class ParchisFames extends javax.swing.JFrame {
         btnIniciarRed.addActionListener(this::btnIniciarRedActionPerformed);
         getContentPane().add(btnIniciarRed, new org.netbeans.lib.awtextra.AbsoluteConstraints(190, 352, 320, 48));
 
+        btnScoreboard.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
+        btnScoreboard.setText("Scoreboard");
+        btnScoreboard.setIcon(IconosElementos.cargar("Icono_Trofeo.png", 18));
+        btnScoreboard.setIconTextGap(8);
+        btnScoreboard.addActionListener(this::btnScoreboardActionPerformed);
+        getContentPane().add(btnScoreboard, new org.netbeans.lib.awtextra.AbsoluteConstraints(190, 412, 155, 36));
+
         btnSalir.setFont(new java.awt.Font("Segoe UI", 1, 14)); // NOI18N
         btnSalir.setText("SALIR");
         btnSalir.addActionListener(this::btnSalirActionPerformed);
-        getContentPane().add(btnSalir, new org.netbeans.lib.awtextra.AbsoluteConstraints(280, 412, 140, 36));
+        getContentPane().add(btnSalir, new org.netbeans.lib.awtextra.AbsoluteConstraints(355, 412, 155, 36));
 
         pack();
         setLocationRelativeTo(null);
@@ -120,7 +160,7 @@ public class ParchisFames extends javax.swing.JFrame {
     }//GEN-LAST:event_btnIniciarActionPerformed
 
     private void btnIniciarRedActionPerformed(java.awt.event.ActionEvent evt) {
-        DialogoModoRed dialogoRed = new DialogoModoRed(this, (miColor, miNombre, client, esHost, codigoSala, coloresActivos) -> {
+        DialogoModoRed dialogoRed = new DialogoModoRed(this, (miColor, miNombre, client, esHost, codigoSala, coloresActivos, partidaId, jugadoresSala) -> {
             dispose();
 
             javax.swing.JFrame ventanaJuego = new javax.swing.JFrame("Parchís en Red [" + codigoSala + "] - " + miNombre + " (" + miColor + ")");
@@ -128,7 +168,7 @@ public class ParchisFames extends javax.swing.JFrame {
             ventanaJuego.setResizable(false);
 
             JuegoPanel panelJuego = new JuegoPanel();
-            panelJuego.inicializarJuegoEnRed(miColor, miNombre, client, esHost, codigoSala, coloresActivos);
+            panelJuego.inicializarJuegoEnRed(miColor, miNombre, client, esHost, codigoSala, coloresActivos, partidaId, jugadoresSala);
 
             ventanaJuego.add(panelJuego);
             ventanaJuego.pack();
@@ -136,6 +176,11 @@ public class ParchisFames extends javax.swing.JFrame {
             ventanaJuego.setVisible(true);
         });
         dialogoRed.setVisible(true);
+    }
+
+    private void btnScoreboardActionPerformed(java.awt.event.ActionEvent evt) {
+        new DialogoScoreboard(this).setVisible(true);
+        actualizarEtiquetaSesion();
     }
 
     private void btnSalirActionPerformed(java.awt.event.ActionEvent evt) {
@@ -157,8 +202,19 @@ public class ParchisFames extends javax.swing.JFrame {
         }
         //</editor-fold>
 
-        /* Create and display the form */
-        java.awt.EventQueue.invokeLater(() -> new ParchisFames().setVisible(true));
+        /* Create and display the form after login */
+        UsuariosDataDAO.getInstancia();
+        java.awt.EventQueue.invokeLater(() -> {
+            UsuarioDTO usuario = SesionUsuario.getUsuarioActual();
+            if (usuario == null) {
+                usuario = DialogoLogin.solicitarLogin(null);
+            }
+            if (usuario == null) {
+                System.exit(0);
+                return;
+            }
+            new ParchisFames(usuario).setVisible(true);
+        });
     }
 
     // Variables declaration - do not modify//GEN-BEGIN:variables
@@ -167,7 +223,9 @@ public class ParchisFames extends javax.swing.JFrame {
     private javax.swing.JButton btnIniciar;
     private javax.swing.JButton btnIniciarRed;
     private javax.swing.JButton btnSalir;
+    private javax.swing.JButton btnScoreboard;
     private javax.swing.JLabel jLabel1;
     private javax.swing.JPanel jPanel1;
+    private javax.swing.JLabel lblUsuarioSesion;
     // End of variables declaration//GEN-END:variables
 }

@@ -10,6 +10,7 @@ public class JugadorDTO implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private String id;
+    private int idUsuario;
     private String nombre;
     private String color; // "Rojo", "Verde", "Azul", "Amarillo"
     private boolean anfitrion;
@@ -32,6 +33,14 @@ public class JugadorDTO implements Serializable {
 
     public void setId(String id) {
         this.id = id;
+    }
+
+    public int getIdUsuario() {
+        return idUsuario;
+    }
+
+    public void setIdUsuario(int idUsuario) {
+        this.idUsuario = idUsuario;
     }
 
     public String getNombre() {

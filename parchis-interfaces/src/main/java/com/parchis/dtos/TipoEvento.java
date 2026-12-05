@@ -17,5 +17,7 @@ public enum TipoEvento implements Serializable {
     FICHA_COMIDA,
     TURNO_CAMBIADO,
     PARTIDA_FINALIZADA,
+    USUARIOS_SINCRONIZADOS,
+    RESULTADO_PARTIDA,
     ERROR
 }

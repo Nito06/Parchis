@@ -1,0 +1,35 @@
+@startuml DiagramaDespliegue_4mas1
+title Vista Física - Diagrama de Despliegue (Parchís en Red + UsuariosData)
+
+node "PC Anfitrión (Host / Servidor)" <<device>> {
+    node "JRE 21+ (JVM)" <<executionEnvironment>> {
+        artifact "Parchis-Presentacion.jar" as HostJar
+        component "EventBroker (:9999)" as Broker
+        component "EventClient" as ClientHost
+        component "UsuariosDataDAO" as DaoHost
+    }
+    database "UsuariosData.db\n(SQLite Local)" as DbHost
+    HostJar ..> Broker
+    HostJar ..> ClientHost
+    HostJar ..> DaoHost
+    DaoHost ..> DbHost : JDBC
+}
+
+node "PC Cliente (Jugador Remoto LAN / VPN)" <<device>> {
+    node "JRE 21+ (JVM)" <<executionEnvironment>> {
+        artifact "Parchis-Presentacion.jar" as CliJar
+        component "EventClient" as ClientCli
+        component "UsuariosDataDAO" as DaoCli
+    }
+    database "UsuariosData.db\n(SQLite Local)" as DbCli
+    CliJar ..> ClientCli
+    CliJar ..> DaoCli
+    DaoCli ..> DbCli : JDBC
+}
+
+cloud "Red Local Wi-Fi / VPN (Tailscale / ZeroTier)" as RedLAN
+
+Broker -- RedLAN : "TCP/IP Puerto 9999"
+RedLAN -- ClientCli : "EventoDTO / InicioPartidaRedDTO\nUSUARIOS_SINCRONIZADOS / RESULTADO_PARTIDA"
+ClientHost ..> Broker : "localhost:9999"
+@enduml
